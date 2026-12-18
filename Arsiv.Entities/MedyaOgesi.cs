@@ -26,6 +26,9 @@ namespace Arsiv.Entities
         public DateTime EklenmeTarihi { get; set; } = DateTime.Now;
         public string? Aciklama { get; set; }
         // Her alt sınıf kendi türünü söyler (Fotoğraf, Video...)
+        public int? KoleksiyonId { get; set; }
+        public Koleksiyon? Koleksiyon { get; set; }
+        public ICollection<MedyaEtiket> Etiketler { get; set; } = new List<MedyaEtiket>();
         public abstract MedyaTuru Tur{ get; }
         // abstract: gövdesi yok, alt sınıf yazmak zorunda
         public abstract string BilgiOzeti();
