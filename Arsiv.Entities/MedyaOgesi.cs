@@ -37,7 +37,7 @@ namespace Arsiv.Entities
         //virtual: gövdesi var, alt sınıf isterse değiştirir
         public virtual string BoyutMetni()
         {
-            if (Boyut >= 1024 * 1024) return $"{Boyut / 1024.0 * 1024.0:F1} MB";
+            if (Boyut >= 1024 * 1024) return $"{Boyut /( 1024.0 * 1024.0):F1} MB";
             if (Boyut >= 1024) return $"{Boyut / 1024.0:F1)} KB";
             return $"{Boyut} B";
         }
