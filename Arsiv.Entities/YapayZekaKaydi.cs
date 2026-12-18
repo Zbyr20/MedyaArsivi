@@ -4,7 +4,7 @@ using System.Text;
 
 namespace Arsiv.Entities
 {
-    internal class YapayZekaKaydi
+    public class YapayZekaKaydi
     {
         public int Id { get; set; }
         public int MedyaId { get; set; }

@@ -25,10 +25,11 @@ namespace Arsiv.Entities
         public long Boyut { get; set; }
         public DateTime EklenmeTarihi { get; set; } = DateTime.Now;
         public string? Aciklama { get; set; }
-        // Her alt sınıf kendi türünü söyler (Fotoğraf, Video...)
+        
         public int? KoleksiyonId { get; set; }
         public Koleksiyon? Koleksiyon { get; set; }
         public ICollection<MedyaEtiket> Etiketler { get; set; } = new List<MedyaEtiket>();
+        // Her alt sınıf kendi türünü söyler (Fotoğraf, Video...)
         public abstract MedyaTuru Tur{ get; }
         // abstract: gövdesi yok, alt sınıf yazmak zorunda
         public abstract string BilgiOzeti();
@@ -36,7 +37,7 @@ namespace Arsiv.Entities
         //virtual: gövdesi var, alt sınıf isterse değiştirir
         public virtual string BoyutMetni()
         {
-            if (Boyut >= 1024 * 1024) return $"{Boyut / (1024.0 * 1024.0):F1} MB";
+            if (Boyut >= 1024 * 1024) return $"{Boyut / 1024.0 * 1024.0:F1} MB";
             if (Boyut >= 1024) return $"{Boyut / 1024.0:F1)} KB";
             return $"{Boyut} B";
         }

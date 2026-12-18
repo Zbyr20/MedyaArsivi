@@ -8,7 +8,7 @@ namespace Arsiv.Entities
     {
         public int SayfaSayisi { get; set;  }
         public override MedyaTuru Tur => MedyaTuru.Belge;
-        public override string BilgiOzeti() => $"Belge: {Baslik} ({SayfaSayisi} sayfa, {BoyutMetni()}";
+        public override string BilgiOzeti() => $"Belge: {Baslik} ({SayfaSayisi} sayfa, {BoyutMetni()})";
         
         
     }
