@@ -364,3 +364,8 @@ FodyWeavers.xsd
 
 # Gizli ayarlar (API anahtarı)
 appsettings.json
+
+# Yerel veritabanı (kod değil, her bilgisayarda kendisi oluşur)
+*.db
+*.db-shm
+*.db-wal
