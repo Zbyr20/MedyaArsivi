@@ -24,6 +24,12 @@ namespace Arsiv.UI
             btnKoleksiyonSil = new DevExpress.XtraBars.BarButtonItem();
             btnDogalAra = new DevExpress.XtraBars.BarButtonItem();
             btnEtiketOner = new DevExpress.XtraBars.BarButtonItem();
+            btnBelgeOzeti = new DevExpress.XtraBars.BarButtonItem();
+            btnPdfRaporu = new DevExpress.XtraBars.BarButtonItem();
+            grupRapor = new DevExpress.XtraBars.Ribbon.RibbonPageGroup();
+            lblTarih = new DevExpress.XtraEditors.LabelControl();
+            tarihBaslangic = new DevExpress.XtraEditors.DateEdit();
+            tarihBitis = new DevExpress.XtraEditors.DateEdit();
             lblSayi = new DevExpress.XtraBars.BarStaticItem();
             lblKriter = new DevExpress.XtraBars.BarStaticItem();
             ilerleme = new DevExpress.XtraBars.BarEditItem();
@@ -76,6 +82,8 @@ namespace Arsiv.UI
             ((System.ComponentModel.ISupportInitialize)txtArama.Properties).BeginInit();
             ((System.ComponentModel.ISupportInitialize)cmbTur.Properties).BeginInit();
             ((System.ComponentModel.ISupportInitialize)cmbEtiket.Properties).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)tarihBaslangic.Properties).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)tarihBitis.Properties).BeginInit();
             ((System.ComponentModel.ISupportInitialize)grupAyrinti).BeginInit();
             grupAyrinti.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)resimOnizleme.Properties).BeginInit();
@@ -88,9 +96,9 @@ namespace Arsiv.UI
             // ribbon
             //
             ribbon.ExpandCollapseItem.Id = 0;
-            ribbon.Items.AddRange(new DevExpress.XtraBars.BarItem[] { ribbon.ExpandCollapseItem, btnDosyaEkle, btnSil, btnYenile, btnTemizle, btnYeniKoleksiyon, btnKoleksiyonSil, btnDogalAra, lblSayi, lblKriter, ilerleme, btnEtiketOner });
+            ribbon.Items.AddRange(new DevExpress.XtraBars.BarItem[] { ribbon.ExpandCollapseItem, btnDosyaEkle, btnSil, btnYenile, btnTemizle, btnYeniKoleksiyon, btnKoleksiyonSil, btnDogalAra, lblSayi, lblKriter, ilerleme, btnEtiketOner, btnBelgeOzeti, btnPdfRaporu });
             ribbon.Location = new Point(0, 0);
-            ribbon.MaxItemId = 12;
+            ribbon.MaxItemId = 14;
             ribbon.Name = "ribbon";
             ribbon.Pages.AddRange(new DevExpress.XtraBars.Ribbon.RibbonPage[] { sayfaArsiv, sayfaKoleksiyon, sayfaYapayZeka });
             ribbon.RepositoryItems.AddRange(new DevExpress.XtraEditors.Repository.RepositoryItem[] { ilerlemeCubugu });
@@ -172,6 +180,30 @@ namespace Arsiv.UI
             btnEtiketOner.RibbonStyle = DevExpress.XtraBars.Ribbon.RibbonItemStyles.Large;
             btnEtiketOner.ItemClick += btnEtiketOner_ItemClick;
             //
+            // btnBelgeOzeti
+            //
+            btnBelgeOzeti.Caption = "Belge Özeti";
+            btnBelgeOzeti.Id = 12;
+            btnBelgeOzeti.ImageOptions.ImageUri.Uri = "Preview;Size32x32;Svg";
+            btnBelgeOzeti.Name = "btnBelgeOzeti";
+            btnBelgeOzeti.RibbonStyle = DevExpress.XtraBars.Ribbon.RibbonItemStyles.Large;
+            btnBelgeOzeti.ItemClick += btnBelgeOzeti_ItemClick;
+            //
+            // btnPdfRaporu
+            //
+            btnPdfRaporu.Caption = "PDF Raporu";
+            btnPdfRaporu.Id = 13;
+            btnPdfRaporu.ImageOptions.ImageUri.Uri = "ExportToPDF;Size32x32;Svg";
+            btnPdfRaporu.Name = "btnPdfRaporu";
+            btnPdfRaporu.RibbonStyle = DevExpress.XtraBars.Ribbon.RibbonItemStyles.Large;
+            btnPdfRaporu.ItemClick += btnPdfRaporu_ItemClick;
+            //
+            // grupRapor
+            //
+            grupRapor.ItemLinks.Add(btnPdfRaporu);
+            grupRapor.Name = "grupRapor";
+            grupRapor.Text = "Rapor";
+            //
             // lblSayi
             //
             lblSayi.Caption = "Medya sayısı: 0";
@@ -197,7 +229,7 @@ namespace Arsiv.UI
             //
             // sayfaArsiv
             //
-            sayfaArsiv.Groups.AddRange(new DevExpress.XtraBars.Ribbon.RibbonPageGroup[] { grupDosya, grupGorunum });
+            sayfaArsiv.Groups.AddRange(new DevExpress.XtraBars.Ribbon.RibbonPageGroup[] { grupDosya, grupGorunum, grupRapor });
             sayfaArsiv.Name = "sayfaArsiv";
             sayfaArsiv.Text = "Arşiv";
             //
@@ -238,6 +270,7 @@ namespace Arsiv.UI
             //
             grupYapayZeka.ItemLinks.Add(btnDogalAra);
             grupYapayZeka.ItemLinks.Add(btnEtiketOner);
+            grupYapayZeka.ItemLinks.Add(btnBelgeOzeti);
             grupYapayZeka.Name = "grupYapayZeka";
             grupYapayZeka.Text = "Yapay Zeka";
             //
@@ -366,9 +399,12 @@ namespace Arsiv.UI
             panelFiltre.Controls.Add(txtArama);
             panelFiltre.Controls.Add(cmbTur);
             panelFiltre.Controls.Add(cmbEtiket);
+            panelFiltre.Controls.Add(lblTarih);
+            panelFiltre.Controls.Add(tarihBaslangic);
+            panelFiltre.Controls.Add(tarihBitis);
             panelFiltre.Dock = DockStyle.Top;
             panelFiltre.Name = "panelFiltre";
-            panelFiltre.Size = new Size(700, 48);
+            panelFiltre.Size = new Size(700, 84);
             panelFiltre.TabIndex = 0;
             //
             // txtArama
@@ -402,6 +438,36 @@ namespace Arsiv.UI
             cmbEtiket.Size = new Size(164, 28);
             cmbEtiket.TabIndex = 2;
             cmbEtiket.SelectedIndexChanged += Filtre_Degisti;
+            //
+            // lblTarih
+            //
+            lblTarih.Location = new Point(8, 51);
+            lblTarih.Name = "lblTarih";
+            lblTarih.Text = "Eklenme tarihi:";
+            //
+            // tarihBaslangic
+            //
+            tarihBaslangic.EditValue = null;
+            tarihBaslangic.Location = new Point(110, 46);
+            tarihBaslangic.Name = "tarihBaslangic";
+            tarihBaslangic.Properties.Buttons.AddRange(new DevExpress.XtraEditors.Controls.EditorButton[] { new DevExpress.XtraEditors.Controls.EditorButton(DevExpress.XtraEditors.Controls.ButtonPredefines.Combo) });
+            tarihBaslangic.Properties.CalendarTimeProperties.Buttons.AddRange(new DevExpress.XtraEditors.Controls.EditorButton[] { new DevExpress.XtraEditors.Controls.EditorButton(DevExpress.XtraEditors.Controls.ButtonPredefines.Combo) });
+            tarihBaslangic.Properties.NullValuePrompt = "Başlangıç";
+            tarihBaslangic.Size = new Size(140, 28);
+            tarihBaslangic.TabIndex = 3;
+            tarihBaslangic.EditValueChanged += Filtre_Degisti;
+            //
+            // tarihBitis
+            //
+            tarihBitis.EditValue = null;
+            tarihBitis.Location = new Point(258, 46);
+            tarihBitis.Name = "tarihBitis";
+            tarihBitis.Properties.Buttons.AddRange(new DevExpress.XtraEditors.Controls.EditorButton[] { new DevExpress.XtraEditors.Controls.EditorButton(DevExpress.XtraEditors.Controls.ButtonPredefines.Combo) });
+            tarihBitis.Properties.CalendarTimeProperties.Buttons.AddRange(new DevExpress.XtraEditors.Controls.EditorButton[] { new DevExpress.XtraEditors.Controls.EditorButton(DevExpress.XtraEditors.Controls.ButtonPredefines.Combo) });
+            tarihBitis.Properties.NullValuePrompt = "Bitiş";
+            tarihBitis.Size = new Size(140, 28);
+            tarihBitis.TabIndex = 4;
+            tarihBitis.EditValueChanged += Filtre_Degisti;
             //
             // ayiriciSag
             //
@@ -530,6 +596,8 @@ namespace Arsiv.UI
             ((System.ComponentModel.ISupportInitialize)txtArama.Properties).EndInit();
             ((System.ComponentModel.ISupportInitialize)cmbTur.Properties).EndInit();
             ((System.ComponentModel.ISupportInitialize)cmbEtiket.Properties).EndInit();
+            ((System.ComponentModel.ISupportInitialize)tarihBaslangic.Properties).EndInit();
+            ((System.ComponentModel.ISupportInitialize)tarihBitis.Properties).EndInit();
             ((System.ComponentModel.ISupportInitialize)grupAyrinti).EndInit();
             grupAyrinti.ResumeLayout(false);
             grupAyrinti.PerformLayout();
@@ -551,6 +619,12 @@ namespace Arsiv.UI
         private DevExpress.XtraBars.BarButtonItem btnKoleksiyonSil;
         private DevExpress.XtraBars.BarButtonItem btnDogalAra;
         private DevExpress.XtraBars.BarButtonItem btnEtiketOner;
+        private DevExpress.XtraBars.BarButtonItem btnBelgeOzeti;
+        private DevExpress.XtraBars.BarButtonItem btnPdfRaporu;
+        private DevExpress.XtraBars.Ribbon.RibbonPageGroup grupRapor;
+        private DevExpress.XtraEditors.LabelControl lblTarih;
+        private DevExpress.XtraEditors.DateEdit tarihBaslangic;
+        private DevExpress.XtraEditors.DateEdit tarihBitis;
         private DevExpress.XtraBars.BarStaticItem lblSayi;
         private DevExpress.XtraBars.BarStaticItem lblKriter;
         private DevExpress.XtraBars.BarEditItem ilerleme;
