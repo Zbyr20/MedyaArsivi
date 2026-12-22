@@ -415,26 +415,24 @@ namespace Arsiv.UI
 
         private async Task BelgeyiOzetleAsync()
         {
-            if (_seciliMedya is not Belge belge
-                || !Path.GetExtension(belge.DosyaYolu).Equals(".txt", StringComparison.OrdinalIgnoreCase))
+            if (_seciliMedya is not Belge belge || !BelgeOkuyucu.OkunabilirMi(belge.DosyaYolu))
             {
-                Uyar("Önce listeden .txt uzantılı bir belge seçin.");
+                Uyar("Önce listeden .pdf, .docx ya da .txt uzantılı bir belge seçin.");
                 return;
             }
 
-            string metin;
-            try
+            const int enFazla = YerelYapayZekaServisi.EnFazlaMetin;
+            string metin = string.Empty;
+            string? ozet = await YapayZekayaSorAsync(async () =>
             {
-                metin = File.ReadAllText(belge.DosyaYolu);
-            }
-            catch (Exception hata) when (hata is IOException or UnauthorizedAccessException)
-            {
-                Uyar("Belge okunamadı.\n\n" + hata.Message);
-                return;
-            }
+                // Büyük bir PDF'i okumak saniyeler sürebilir; arka planda yapılır ki pencere donmasın
+                metin = await Task.Run(() => BelgeOkuyucu.MetinOku(belge.DosyaYolu, enFazla));
+                return await _yapayZeka.OzetCikarAsync(metin);
+            }, "Özet çıkarılamadı.");
+            if (ozet == null) return;
 
-            string? ozet = await YapayZekayaSorAsync(() => _yapayZeka.OzetCikarAsync(metin), "Özet çıkarılamadı.");
-            if (ozet == null || !Onayla($"{ozet}\n\nBu özet belgenin açıklaması olarak kaydedilsin mi?")) return;
+            string not = metin.Length > enFazla ? "\n\nNot: Belge uzun olduğu için yalnızca baş kısmı özetlendi." : "";
+            if (!Onayla($"{ozet}{not}\n\nBu özet belgenin açıklaması olarak kaydedilsin mi?")) return;
 
             try
             {
@@ -461,7 +459,7 @@ namespace Arsiv.UI
             {
                 yanit = await istek();
             }
-            catch (YapayZekaException hata)
+            catch (Exception hata) when (hata is YapayZekaException or GecersizMedyaException)
             {
                 hataMesaji = hata.Message;
             }

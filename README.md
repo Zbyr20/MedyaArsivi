@@ -17,7 +17,7 @@ yapay zeka yardımıyla otomatik etiket önerir, doğal dille aranabilir hale ge
 | ✅ | Başlık, tür ve eklenme tarihine göre arama |
 | ✅ | 🤖 Fotoğraf için yapay zekadan etiket ve açıklama önerisi |
 | ✅ | 🤖 Doğal dille arama ("bu ay eklediğim deniz fotoğrafları") |
-| ✅ | 🤖 Belge özeti çıkarma (`.txt`) |
+| ✅ | 🤖 Belge özeti çıkarma (`.pdf`, `.docx`, `.txt`) |
 | ✅ | Arşiv raporunu PDF olarak dışa aktarma |
 
 ### Ekran görüntüleri
@@ -31,6 +31,7 @@ yapay zeka yardımıyla otomatik etiket önerir, doğal dille aranabilir hale ge
 ### Bilinen sınırlar
 
 - Tarih filtresi ve doğal dille arama, fotoğrafın çekildiği tarihe değil arşive eklendiği tarihe bakar.
+- Uzun belgelerin yalnızca baş kısmı (yaklaşık 6000 karakter) özetlenir; taranmış PDF'ler okunamaz.
 - Video ve ses süresi ile belgenin sayfa sayısı dosyadan henüz okunmaz, 0 görünür.
 
 ## 🛠️ Teknolojiler
