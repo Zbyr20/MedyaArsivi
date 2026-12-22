@@ -13,7 +13,6 @@
 
   <ItemGroup>
     <Folder Include="YapayZeka\" />
-    <Folder Include="Servisler\" />
   </ItemGroup>
 
 </Project>
