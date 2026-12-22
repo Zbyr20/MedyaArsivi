@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
@@ -11,6 +11,15 @@
   <ItemGroup>
     <ProjectReference Include="..\Arsiv.Business\Arsiv.Business.csproj" />
     <ProjectReference Include="..\Arsiv.Entities\Arsiv.Entities.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="DevExpress.Win.Design" Version="26.1.5" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Dosya yoksa (depoda yalnızca örneği var) bu satır etkisizdir -->
+    <None Update="appsettings.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>
