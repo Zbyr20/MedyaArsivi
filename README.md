@@ -84,6 +84,12 @@ Testleri çalıştırmak için:
 dotnet test Arsiv.Tests
 ```
 
+### Kurulum dosyası (setup)
+
+`kurulum/MedyaArsivi.iss` betiği, [Inno Setup 6](https://jrsoftware.org/isinfo.php) ile `MedyaArsivi-Setup.exe` dosyasını üretir. Önce betiğin başındaki `dotnet publish` komutu çalıştırılır, sonra betik derlenir. Kurulum yönetici izni istemez; hedef bilgisayarda .NET kurulu olması gerekmez. Üretilen dosya boyutu nedeniyle depoya eklenmez.
+
+Kurulum adımları: [hoş geldiniz](docs/kurulum/01-hosgeldiniz.png) → [konum](docs/kurulum/02-konum.png) → [kısayol](docs/kurulum/03-kisayol.png) → [kurulmaya hazır](docs/kurulum/04-hazir.png)
+
 ### Yapay zeka kurulumu (isteğe bağlı)
 
 Yapay zeka kurulu değilse program yine çalışır, yalnızca "Yapay Zeka" sekmesi kullanılamaz.
