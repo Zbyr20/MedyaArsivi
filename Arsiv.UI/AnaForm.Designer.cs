@@ -23,6 +23,7 @@ namespace Arsiv.UI
             btnYeniKoleksiyon = new DevExpress.XtraBars.BarButtonItem();
             btnKoleksiyonSil = new DevExpress.XtraBars.BarButtonItem();
             btnDogalAra = new DevExpress.XtraBars.BarButtonItem();
+            btnEtiketOner = new DevExpress.XtraBars.BarButtonItem();
             lblSayi = new DevExpress.XtraBars.BarStaticItem();
             lblKriter = new DevExpress.XtraBars.BarStaticItem();
             ilerleme = new DevExpress.XtraBars.BarEditItem();
@@ -87,9 +88,9 @@ namespace Arsiv.UI
             // ribbon
             //
             ribbon.ExpandCollapseItem.Id = 0;
-            ribbon.Items.AddRange(new DevExpress.XtraBars.BarItem[] { ribbon.ExpandCollapseItem, btnDosyaEkle, btnSil, btnYenile, btnTemizle, btnYeniKoleksiyon, btnKoleksiyonSil, btnDogalAra, lblSayi, lblKriter, ilerleme });
+            ribbon.Items.AddRange(new DevExpress.XtraBars.BarItem[] { ribbon.ExpandCollapseItem, btnDosyaEkle, btnSil, btnYenile, btnTemizle, btnYeniKoleksiyon, btnKoleksiyonSil, btnDogalAra, lblSayi, lblKriter, ilerleme, btnEtiketOner });
             ribbon.Location = new Point(0, 0);
-            ribbon.MaxItemId = 11;
+            ribbon.MaxItemId = 12;
             ribbon.Name = "ribbon";
             ribbon.Pages.AddRange(new DevExpress.XtraBars.Ribbon.RibbonPage[] { sayfaArsiv, sayfaKoleksiyon, sayfaYapayZeka });
             ribbon.RepositoryItems.AddRange(new DevExpress.XtraEditors.Repository.RepositoryItem[] { ilerlemeCubugu });
@@ -162,6 +163,15 @@ namespace Arsiv.UI
             btnDogalAra.RibbonStyle = DevExpress.XtraBars.Ribbon.RibbonItemStyles.Large;
             btnDogalAra.ItemClick += btnDogalAra_ItemClick;
             //
+            // btnEtiketOner
+            //
+            btnEtiketOner.Caption = "Etiket Öner";
+            btnEtiketOner.Id = 11;
+            btnEtiketOner.ImageOptions.ImageUri.Uri = "Edit;Size32x32;Svg";
+            btnEtiketOner.Name = "btnEtiketOner";
+            btnEtiketOner.RibbonStyle = DevExpress.XtraBars.Ribbon.RibbonItemStyles.Large;
+            btnEtiketOner.ItemClick += btnEtiketOner_ItemClick;
+            //
             // lblSayi
             //
             lblSayi.Caption = "Medya sayısı: 0";
@@ -227,8 +237,9 @@ namespace Arsiv.UI
             // grupYapayZeka
             //
             grupYapayZeka.ItemLinks.Add(btnDogalAra);
+            grupYapayZeka.ItemLinks.Add(btnEtiketOner);
             grupYapayZeka.Name = "grupYapayZeka";
-            grupYapayZeka.Text = "Arama";
+            grupYapayZeka.Text = "Yapay Zeka";
             //
             // durumCubugu
             //
@@ -539,6 +550,7 @@ namespace Arsiv.UI
         private DevExpress.XtraBars.BarButtonItem btnYeniKoleksiyon;
         private DevExpress.XtraBars.BarButtonItem btnKoleksiyonSil;
         private DevExpress.XtraBars.BarButtonItem btnDogalAra;
+        private DevExpress.XtraBars.BarButtonItem btnEtiketOner;
         private DevExpress.XtraBars.BarStaticItem lblSayi;
         private DevExpress.XtraBars.BarStaticItem lblKriter;
         private DevExpress.XtraBars.BarEditItem ilerleme;

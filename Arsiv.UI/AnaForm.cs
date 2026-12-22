@@ -353,9 +353,7 @@ namespace Arsiv.UI
 
         private async Task DogalDilleAraAsync(string cumle)
         {
-            btnDogalAra.Enabled = false;
-            ilerleme.Visibility = BarItemVisibility.Always;
-            lblKriter.Caption = "Yapay zeka düşünüyor...";
+            BeklemeyiGoster(true);
             string sonuc = string.Empty;
             try
             {
@@ -372,17 +370,87 @@ namespace Arsiv.UI
             {
                 if (IsDisposed) return;
                 if (_yapayZekaKriteri != null) sonuc = "Yapay zeka: " + KriterMetni(_yapayZekaKriteri);
+                BeklemeyiGoster(false);
                 Uyar("Doğal dille arama yapılamadı.\n\n" + hata.Message);
             }
             finally
             {
                 if (!IsDisposed)
                 {
+                    BeklemeyiGoster(false);
                     lblKriter.Caption = sonuc;
-                    ilerleme.Visibility = BarItemVisibility.Never;
-                    btnDogalAra.Enabled = true;
                 }
             }
+        }
+
+        private async void btnEtiketOner_ItemClick(object? sender, ItemClickEventArgs e) => await EtiketOnerAsync();
+
+        private async Task EtiketOnerAsync()
+        {
+            if (_seciliMedya is not Fotograf fotograf)
+            {
+                Uyar("Önce listeden bir fotoğraf seçin.");
+                return;
+            }
+
+            string oncekiYazi = lblKriter.Caption;
+            BeklemeyiGoster(true);
+            EtiketOnerisi oneri;
+            try
+            {
+                oneri = await _yapayZeka.EtiketOnerAsync(fotograf.DosyaYolu);
+            }
+            catch (YapayZekaException hata)
+            {
+                if (IsDisposed) return;
+                BeklemeyiGoster(false);
+                Uyar("Etiket önerisi alınamadı.\n\n" + hata.Message);
+                return;
+            }
+            finally
+            {
+                if (!IsDisposed)
+                {
+                    BeklemeyiGoster(false);
+                    lblKriter.Caption = oncekiYazi;
+                }
+            }
+
+            if (!IsDisposed) OneriyiKaydet(fotograf.Id, oneri);
+        }
+
+        // Yapay zekanın önerdiği hiçbir şey kullanıcı onaylamadan kaydedilmez
+        private void OneriyiKaydet(int medyaId, EtiketOnerisi oneri)
+        {
+            using var form = new EtiketOneriForm(oneri);
+            if (form.ShowDialog(this) != DialogResult.OK) return;
+
+            try
+            {
+                foreach (string etiket in form.SecilenEtiketler)
+                    _medyaServisi.EtiketEkle(medyaId, etiket, yapayZekaMi: true);
+
+                if (form.SecilenAciklama != null)
+                {
+                    MedyaOgesi medya = _medyaServisi.Getir(medyaId);
+                    medya.Aciklama = form.SecilenAciklama;
+                    _medyaServisi.Guncelle(medya);
+                }
+            }
+            catch (GecersizMedyaException hata)
+            {
+                Uyar(hata.Message);   // yanıt beklenirken medya silinmiş olabilir
+            }
+            EtiketFiltresiniDoldur();
+            MedyalariListele();
+        }
+
+        // Yanıt beklenirken durum çubuğunda ilerleme gösterir, düğmeleri kapatır
+        private void BeklemeyiGoster(bool bekleniyor)
+        {
+            btnDogalAra.Enabled = btnEtiketOner.Enabled = !bekleniyor;
+            ilerleme.Visibility = bekleniyor ? BarItemVisibility.Always : BarItemVisibility.Never;
+            if (bekleniyor) lblKriter.Caption = "Yapay zeka düşünüyor...";
         }
 
         private static string KriterMetni(AramaKriteri kriter)
