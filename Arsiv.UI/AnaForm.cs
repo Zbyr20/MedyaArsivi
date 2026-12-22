@@ -1,0 +1,408 @@
+using System.IO;
+using System.Text;
+using Arsiv.Business.Istisnalar;
+using Arsiv.Business.Servisler;
+using Arsiv.Business.YapayZeka;
+using Arsiv.Entities;
+using DevExpress.XtraBars;
+using DevExpress.XtraBars.Ribbon;
+using DevExpress.XtraEditors;
+using DevExpress.XtraGrid.Views.Grid;
+
+namespace Arsiv.UI
+{
+    public partial class AnaForm : RibbonForm
+    {
+        private const string TumEtiketler = "Tüm etiketler";
+
+        private readonly MedyaServisi _medyaServisi;
+        private readonly KoleksiyonServisi _koleksiyonServisi;
+        private readonly IYapayZekaServisi _yapayZeka;
+
+        // Doğal dille arama yapıldıysa onun ölçütleri; null ise üstteki kutular geçerli
+        private AramaKriteri? _yapayZekaKriteri;
+        private MedyaOgesi? _seciliMedya;
+
+        // Kutuları kod değiştirirken her değişiklikte yeniden arama yapılmasın
+        private bool _kutularDolduruluyor;
+
+        public AnaForm(MedyaServisi medyaServisi, KoleksiyonServisi koleksiyonServisi, IYapayZekaServisi yapayZeka)
+        {
+            InitializeComponent();
+            _medyaServisi = medyaServisi;
+            _koleksiyonServisi = koleksiyonServisi;
+            _yapayZeka = yapayZeka;
+        }
+
+        protected override void OnLoad(EventArgs e)
+        {
+            base.OnLoad(e);
+            _kutularDolduruluyor = true;
+            cmbTur.Properties.Items.Add(new SecimOgesi<MedyaTuru>(null, "Tüm türler"));
+            foreach (MedyaTuru tur in Enum.GetValues<MedyaTuru>())
+                cmbTur.Properties.Items.Add(new SecimOgesi<MedyaTuru>(tur, MedyaSatiri.TurAdi(tur)));
+            cmbTur.SelectedIndex = 0;
+            _kutularDolduruluyor = false;
+
+            HerSeyiYenile();
+        }
+
+        // ---------- Listeleme ve arama ----------
+
+        private void HerSeyiYenile()
+        {
+            KoleksiyonlariDoldur(SeciliKoleksiyon?.Deger);
+            EtiketFiltresiniDoldur();
+            MedyalariListele();
+        }
+
+        private SecimOgesi<int>? SeciliKoleksiyon => lstKoleksiyonlar.SelectedItem as SecimOgesi<int>;
+
+        private void KoleksiyonlariDoldur(int? secilecekId)
+        {
+            _kutularDolduruluyor = true;
+            lstKoleksiyonlar.Items.Clear();
+            lstKoleksiyonlar.Items.Add(new SecimOgesi<int>(null, "Tümü"));
+            foreach (Koleksiyon koleksiyon in _koleksiyonServisi.Listele())
+                lstKoleksiyonlar.Items.Add(new SecimOgesi<int>(koleksiyon.Id, koleksiyon.Ad));
+
+            int sira = lstKoleksiyonlar.Items.Cast<SecimOgesi<int>>().ToList().FindIndex(k => k.Deger == secilecekId);
+            lstKoleksiyonlar.SelectedIndex = Math.Max(sira, 0);
+            _kutularDolduruluyor = false;
+        }
+
+        private void EtiketFiltresiniDoldur()
+        {
+            string onceki = cmbEtiket.Text;
+            _kutularDolduruluyor = true;
+            cmbEtiket.Properties.Items.Clear();
+            cmbEtiket.Properties.Items.Add(TumEtiketler);
+            foreach (Etiket etiket in _medyaServisi.TumEtiketler())
+                cmbEtiket.Properties.Items.Add(etiket.Ad);
+            cmbEtiket.SelectedIndex = Math.Max(cmbEtiket.Properties.Items.IndexOf(onceki), 0);
+            _kutularDolduruluyor = false;
+        }
+
+        private void MedyalariListele()
+        {
+            int? seciliId = _seciliMedya?.Id;
+
+            AramaKriteri kriter = _yapayZekaKriteri ?? KutulardanKriterOlustur();
+            kriter.KoleksiyonId = SeciliKoleksiyon?.Deger;
+            List<MedyaSatiri> satirlar = _medyaServisi.Ara(kriter).Select(m => new MedyaSatiri(m)).ToList();
+
+            gridMedya.DataSource = satirlar;
+            lblSayi.Caption = $"Medya sayısı: {satirlar.Count}";
+
+            // Yenilemeden önce seçili olan satırı yeniden seç
+            int sira = satirlar.FindIndex(s => s.Id == seciliId);
+            if (sira >= 0) gorunum.FocusedRowHandle = gorunum.GetRowHandle(sira);
+            gorunum.ClearSelection();
+            gorunum.SelectRow(gorunum.FocusedRowHandle);
+            AyrintilariGoster();
+        }
+
+        private AramaKriteri KutulardanKriterOlustur()
+        {
+            var kriter = new AramaKriteri
+            {
+                BaslikMetni = txtArama.Text.Trim(),
+                Tur = (cmbTur.SelectedItem as SecimOgesi<MedyaTuru>)?.Deger
+            };
+            if (cmbEtiket.SelectedIndex > 0) kriter.Etiketler.Add(cmbEtiket.Text);
+            return kriter;
+        }
+
+        // Arama kutusu, tür ve etiket kutularının ortak olayı
+        private void Filtre_Degisti(object? sender, EventArgs e)
+        {
+            if (_kutularDolduruluyor) return;
+            _yapayZekaKriteri = null;
+            lblKriter.Caption = string.Empty;
+            MedyalariListele();
+        }
+
+        private void lstKoleksiyonlar_SelectedIndexChanged(object? sender, EventArgs e)
+        {
+            if (!_kutularDolduruluyor) MedyalariListele();
+        }
+
+        private void btnTemizle_ItemClick(object? sender, ItemClickEventArgs e)
+        {
+            FiltreKutulariniSifirla();
+            _yapayZekaKriteri = null;
+            lblKriter.Caption = string.Empty;
+            MedyalariListele();
+        }
+
+        private void FiltreKutulariniSifirla()
+        {
+            _kutularDolduruluyor = true;
+            txtArama.Text = string.Empty;
+            cmbTur.SelectedIndex = 0;
+            cmbEtiket.SelectedIndex = 0;
+            _kutularDolduruluyor = false;
+        }
+
+        // ---------- Arşiv sekmesi ----------
+
+        private void btnDosyaEkle_ItemClick(object? sender, ItemClickEventArgs e)
+        {
+            string uzantilar = string.Join(";", DosyaTuruBelirleyici.DesteklenenUzantilar.Select(u => "*" + u));
+            using var pencere = new OpenFileDialog
+            {
+                Title = "Arşive eklenecek dosyaları seçin",
+                Filter = $"Desteklenen dosyalar|{uzantilar}",
+                Multiselect = true
+            };
+            if (pencere.ShowDialog(this) == DialogResult.OK) DosyalariEkle(pencere.FileNames);
+        }
+
+        private void DosyalariEkle(IEnumerable<string> dosyalar)
+        {
+            var hatalar = new StringBuilder();
+            foreach (string dosya in dosyalar)
+            {
+                try
+                {
+                    // Solda bir koleksiyon seçiliyse dosya ona eklenir
+                    MedyaOgesi medya = _medyaServisi.DosyadanEkle(dosya, SeciliKoleksiyon?.Deger);
+                    if (medya is Fotograf fotograf) FotografBoyutunuKaydet(fotograf);
+                }
+                catch (GecersizMedyaException hata)
+                {
+                    hatalar.AppendLine($"• {Path.GetFileName(dosya)}: {hata.Message}");
+                }
+            }
+
+            MedyalariListele();
+            if (hatalar.Length > 0) Uyar("Bazı dosyalar eklenemedi:\n\n" + hatalar);
+        }
+
+        // Genişlik ve yüksekliği okumak görüntü kütüphanesi ister, o yüzden arayüz katmanında
+        private void FotografBoyutunuKaydet(Fotograf fotograf)
+        {
+            using Image? resim = ResimYukle(fotograf.DosyaYolu);
+            if (resim == null) return;
+
+            fotograf.Genislik = resim.Width;
+            fotograf.Yukseklik = resim.Height;
+            _medyaServisi.Guncelle(fotograf);
+        }
+
+        private void btnSil_ItemClick(object? sender, ItemClickEventArgs e)
+        {
+            List<MedyaSatiri> secililer = gorunum.GetSelectedRows()
+                .Select(r => gorunum.GetRow(r)).OfType<MedyaSatiri>().ToList();
+            if (secililer.Count == 0)
+            {
+                Uyar("Önce listeden bir medya seçin.");
+                return;
+            }
+
+            string neyi = secililer.Count == 1 ? $"'{secililer[0].Baslik}'" : $"{secililer.Count} medya";
+            if (!Onayla($"{neyi} arşivden silinsin mi?\n\nBilgisayarındaki dosya silinmez.")) return;
+
+            foreach (MedyaSatiri satir in secililer)
+            {
+                try
+                {
+                    _medyaServisi.Sil(satir.Id);
+                }
+                catch (GecersizMedyaException hata)
+                {
+                    Uyar(hata.Message);
+                }
+            }
+            MedyalariListele();
+        }
+
+        private void btnYenile_ItemClick(object? sender, ItemClickEventArgs e) => HerSeyiYenile();
+
+        private void gorunum_RowClick(object? sender, RowClickEventArgs e)
+        {
+            if (e.Clicks != 2 || e.Button != MouseButtons.Left || _seciliMedya == null) return;
+
+            using var form = new MedyaDuzenleForm(_medyaServisi, _koleksiyonServisi, _seciliMedya);
+            if (form.ShowDialog(this) == DialogResult.OK) MedyalariListele();
+        }
+
+        // ---------- Koleksiyon sekmesi ----------
+
+        private void btnYeniKoleksiyon_ItemClick(object? sender, ItemClickEventArgs e)
+        {
+            string? ad = XtraInputBox.Show(this, "Koleksiyonun adı:", "Yeni Koleksiyon", string.Empty);
+            if (string.IsNullOrWhiteSpace(ad)) return;   // İptal'e basıldı ya da boş bırakıldı
+
+            try
+            {
+                Koleksiyon yeni = _koleksiyonServisi.Ekle(ad);
+                KoleksiyonlariDoldur(yeni.Id);
+                MedyalariListele();
+            }
+            catch (GecersizMedyaException hata)
+            {
+                Uyar(hata.Message);
+            }
+        }
+
+        private void btnKoleksiyonSil_ItemClick(object? sender, ItemClickEventArgs e)
+        {
+            if (SeciliKoleksiyon?.Deger is not int id)
+            {
+                Uyar("Önce soldan silinecek koleksiyonu seçin.");
+                return;
+            }
+            if (!Onayla($"'{SeciliKoleksiyon.Ad}' koleksiyonu silinsin mi?\n\nİçindeki medyalar arşivde kalır.")) return;
+
+            try
+            {
+                _koleksiyonServisi.Sil(id);
+            }
+            catch (GecersizMedyaException hata)
+            {
+                Uyar(hata.Message);
+            }
+            HerSeyiYenile();
+        }
+
+        // ---------- Ayrıntı paneli ve etiketler ----------
+
+        private void gorunum_FocusedRowChanged(object? sender,
+            DevExpress.XtraGrid.Views.Base.FocusedRowChangedEventArgs e) => AyrintilariGoster();
+
+        private void AyrintilariGoster()
+        {
+            _seciliMedya = gorunum.GetFocusedRow() is MedyaSatiri satir ? _medyaServisi.Getir(satir.Id) : null;
+
+            Image? eskiResim = resimOnizleme.Image;
+            resimOnizleme.Image = _seciliMedya is Fotograf ? ResimYukle(_seciliMedya.DosyaYolu) : null;
+            eskiResim?.Dispose();
+
+            lblOzet.Text = _seciliMedya == null ? "Listeden bir medya seçin." : OzetMetni(_seciliMedya);
+            lstEtiketler.Items.Clear();
+            if (_seciliMedya != null)
+                foreach (string ad in _seciliMedya.Etiketler.Select(me => me.Etiket.Ad).Order())
+                    lstEtiketler.Items.Add(ad);
+
+            txtYeniEtiket.Enabled = btnEtiketEkle.Enabled = btnEtiketCikar.Enabled = _seciliMedya != null;
+        }
+
+        private static string OzetMetni(MedyaOgesi medya)
+        {
+            string metin = medya.BilgiOzeti();
+            if (!string.IsNullOrWhiteSpace(medya.Aciklama)) metin += "\n\n" + medya.Aciklama;
+            if (!File.Exists(medya.DosyaYolu)) metin += "\n\n⚠ Dosya eski yerinde bulunamadı.";
+            return metin;
+        }
+
+        // Dosyayı belleğe alıp kapatır; böylece resim ekrandayken dosya kilitli kalmaz
+        private static Image? ResimYukle(string yol)
+        {
+            try
+            {
+                using var bellek = new MemoryStream(File.ReadAllBytes(yol));
+                using Image gecici = Image.FromStream(bellek);
+                return new Bitmap(gecici);
+            }
+            catch (Exception hata) when (hata is IOException or UnauthorizedAccessException
+                                              or ArgumentException or OutOfMemoryException)
+            {
+                return null;   // dosya yok, bozuk ya da biçimi desteklenmiyor (.webp gibi)
+            }
+        }
+
+        private void btnEtiketEkle_Click(object? sender, EventArgs e)
+        {
+            if (_seciliMedya == null) return;
+            try
+            {
+                _medyaServisi.EtiketEkle(_seciliMedya.Id, txtYeniEtiket.Text);
+                txtYeniEtiket.Text = string.Empty;
+                EtiketFiltresiniDoldur();
+                MedyalariListele();
+            }
+            catch (GecersizMedyaException hata)
+            {
+                Uyar(hata.Message);
+            }
+        }
+
+        private void txtYeniEtiket_KeyDown(object? sender, KeyEventArgs e)
+        {
+            if (e.KeyCode != Keys.Enter) return;
+            e.SuppressKeyPress = true;
+            btnEtiketEkle_Click(sender, e);
+        }
+
+        private void btnEtiketCikar_Click(object? sender, EventArgs e)
+        {
+            if (_seciliMedya == null || lstEtiketler.SelectedItem is not string ad) return;
+            _medyaServisi.EtiketCikar(_seciliMedya.Id, ad);
+            MedyalariListele();
+        }
+
+        // ---------- Yapay Zeka sekmesi ----------
+
+        private async void btnDogalAra_ItemClick(object? sender, ItemClickEventArgs e)
+        {
+            string? cumle = XtraInputBox.Show(this,
+                "Ne arıyorsunuz? (örnek: bu ay eklediğim deniz fotoğrafları)", "Doğal Dille Ara", string.Empty);
+            if (!string.IsNullOrWhiteSpace(cumle)) await DogalDilleAraAsync(cumle);
+        }
+
+        private async Task DogalDilleAraAsync(string cumle)
+        {
+            btnDogalAra.Enabled = false;
+            ilerleme.Visibility = BarItemVisibility.Always;
+            lblKriter.Caption = "Yapay zeka düşünüyor...";
+            string sonuc = string.Empty;
+            try
+            {
+                // await: yanıt beklenirken pencere donmaz
+                AramaKriteri kriter = await _yapayZeka.AramayiYorumlaAsync(cumle);
+                if (IsDisposed) return;
+
+                FiltreKutulariniSifirla();
+                _yapayZekaKriteri = kriter;
+                MedyalariListele();
+                sonuc = "Yapay zeka: " + KriterMetni(kriter);
+            }
+            catch (YapayZekaException hata)
+            {
+                if (IsDisposed) return;
+                if (_yapayZekaKriteri != null) sonuc = "Yapay zeka: " + KriterMetni(_yapayZekaKriteri);
+                Uyar("Doğal dille arama yapılamadı.\n\n" + hata.Message);
+            }
+            finally
+            {
+                if (!IsDisposed)
+                {
+                    lblKriter.Caption = sonuc;
+                    ilerleme.Visibility = BarItemVisibility.Never;
+                    btnDogalAra.Enabled = true;
+                }
+            }
+        }
+
+        private static string KriterMetni(AramaKriteri kriter)
+        {
+            var parcalar = new List<string>();
+            if (kriter.BaslikMetni != null) parcalar.Add($"başlık = {kriter.BaslikMetni}");
+            if (kriter.Tur != null) parcalar.Add($"tür = {MedyaSatiri.TurAdi(kriter.Tur.Value)}");
+            if (kriter.Etiketler.Count > 0) parcalar.Add($"etiket = {string.Join(", ", kriter.Etiketler)}");
+            if (kriter.Baslangic != null) parcalar.Add($"başlangıç = {kriter.Baslangic:dd.MM.yyyy}");
+            if (kriter.Bitis != null) parcalar.Add($"bitiş = {kriter.Bitis:dd.MM.yyyy}");
+            return parcalar.Count == 0 ? "ölçüt bulunamadı, tüm medyalar" : string.Join(" | ", parcalar);
+        }
+
+        // ---------- Yardımcılar ----------
+
+        private void Uyar(string mesaj)
+            => XtraMessageBox.Show(this, mesaj, "Medya Arşivi", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+
+        private bool Onayla(string soru)
+            => XtraMessageBox.Show(this, soru, "Medya Arşivi",
+                MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) == DialogResult.Yes;
+    }
+}
