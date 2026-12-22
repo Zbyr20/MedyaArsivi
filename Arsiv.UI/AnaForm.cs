@@ -394,11 +394,13 @@ namespace Arsiv.UI
             }
 
             string oncekiYazi = lblKriter.Caption;
+            string? kucukKopya = null;
             BeklemeyiGoster(true);
             EtiketOnerisi oneri;
             try
             {
-                oneri = await _yapayZeka.EtiketOnerAsync(fotograf.DosyaYolu);
+                kucukKopya = KucukKopyaOlustur(fotograf.DosyaYolu);
+                oneri = await _yapayZeka.EtiketOnerAsync(kucukKopya ?? fotograf.DosyaYolu);
             }
             catch (YapayZekaException hata)
             {
@@ -409,6 +411,7 @@ namespace Arsiv.UI
             }
             finally
             {
+                if (kucukKopya != null) File.Delete(kucukKopya);
                 if (!IsDisposed)
                 {
                     BeklemeyiGoster(false);
@@ -417,6 +420,22 @@ namespace Arsiv.UI
             }
 
             if (!IsDisposed) OneriyiKaydet(fotograf.Id, oneri);
+        }
+
+        // Büyük fotoğrafı model dakikalarca inceliyor. En uzun kenarı 1024 piksel olan
+        // geçici bir kopya gönderiyoruz; fotoğrafın aslına dokunulmaz.
+        private static string? KucukKopyaOlustur(string yol)
+        {
+            const int EnUzunKenar = 1024;
+            using Image? resim = ResimYukle(yol);
+            if (resim == null || Math.Max(resim.Width, resim.Height) <= EnUzunKenar) return null;
+
+            double oran = (double)EnUzunKenar / Math.Max(resim.Width, resim.Height);
+            using var kucuk = new Bitmap(resim,
+                Math.Max(1, (int)(resim.Width * oran)), Math.Max(1, (int)(resim.Height * oran)));
+            string geciciYol = Path.Combine(Path.GetTempPath(), $"arsiv-{Guid.NewGuid():N}.jpg");
+            kucuk.Save(geciciYol, System.Drawing.Imaging.ImageFormat.Jpeg);
+            return geciciYol;
         }
 
         // Yapay zekanın önerdiği hiçbir şey kullanıcı onaylamadan kaydedilmez

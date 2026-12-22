@@ -13,7 +13,8 @@ namespace Arsiv.Business.YapayZeka
     {
         private const int EnFazlaMetin = 6000;   // modele gönderilecek en uzun metin (karakter)
         private static readonly CultureInfo _tr = new CultureInfo("tr-TR");
-        private static readonly HttpClient _http = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
+        // İlk istekte model belleğe yüklendiği için süre uzun tutuldu
+        private static readonly HttpClient _http = new HttpClient { Timeout = TimeSpan.FromSeconds(120) };
 
         // Etiket olamayacak sözcükler: tür adları, zaman sözcükleri, yıllar ve sık geçen fiiller
         private static readonly Regex _etiketOlmayanlar = new Regex(
@@ -187,7 +188,7 @@ namespace Arsiv.Business.YapayZeka
             }
             catch (TaskCanceledException hata)
             {
-                throw new YapayZekaException("Yapay zeka 30 saniye içinde yanıt vermedi.", hata);
+                throw new YapayZekaException("Yapay zeka 2 dakika içinde yanıt vermedi.", hata);
             }
             catch (HttpRequestException hata)
             {
