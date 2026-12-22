@@ -11,4 +11,9 @@
     <ProjectReference Include="..\Arsiv.Entities\Arsiv.Entities.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Folder Include="YapayZeka\" />
+    <Folder Include="Servisler\" />
+  </ItemGroup>
+
 </Project>
