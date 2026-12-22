@@ -11,7 +11,7 @@ namespace Arsiv.Business.YapayZeka
     // Veriler bilgisayardan dışarı çıkmaz.
     public class YerelYapayZekaServisi : IYapayZekaServisi
     {
-        private const int EnFazlaMetin = 6000;   // modele gönderilecek en uzun metin (karakter)
+        public const int EnFazlaMetin = 6000;   // modele gönderilecek en uzun metin (karakter)
         private static readonly CultureInfo _tr = new CultureInfo("tr-TR");
         // İlk istekte model belleğe yüklendiği için süre uzun tutuldu
         private static readonly HttpClient _http = new HttpClient { Timeout = TimeSpan.FromSeconds(120) };

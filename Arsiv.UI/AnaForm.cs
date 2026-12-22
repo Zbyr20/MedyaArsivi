@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.IO;
 using System.Text;
 using Arsiv.Business.Istisnalar;
@@ -107,13 +108,16 @@ namespace Arsiv.UI
             var kriter = new AramaKriteri
             {
                 BaslikMetni = txtArama.Text.Trim(),
-                Tur = (cmbTur.SelectedItem as SecimOgesi<MedyaTuru>)?.Deger
+                Tur = (cmbTur.SelectedItem as SecimOgesi<MedyaTuru>)?.Deger,
+                Baslangic = (tarihBaslangic.EditValue as DateTime?)?.Date,
+                // Bitiş günü de dahil olsun: 23:59:59
+                Bitis = (tarihBitis.EditValue as DateTime?)?.Date.AddDays(1).AddTicks(-1)
             };
             if (cmbEtiket.SelectedIndex > 0) kriter.Etiketler.Add(cmbEtiket.Text);
             return kriter;
         }
 
-        // Arama kutusu, tür ve etiket kutularının ortak olayı
+        // Arama, tür, etiket ve tarih kutularının ortak olayı
         private void Filtre_Degisti(object? sender, EventArgs e)
         {
             if (_kutularDolduruluyor) return;
@@ -141,6 +145,8 @@ namespace Arsiv.UI
             txtArama.Text = string.Empty;
             cmbTur.SelectedIndex = 0;
             cmbEtiket.SelectedIndex = 0;
+            tarihBaslangic.EditValue = null;
+            tarihBitis.EditValue = null;
             _kutularDolduruluyor = false;
         }
 
@@ -225,6 +231,30 @@ namespace Arsiv.UI
 
             using var form = new MedyaDuzenleForm(_medyaServisi, _koleksiyonServisi, _seciliMedya);
             if (form.ShowDialog(this) == DialogResult.OK) MedyalariListele();
+        }
+
+        private void btnPdfRaporu_ItemClick(object? sender, ItemClickEventArgs e)
+        {
+            using var pencere = new SaveFileDialog
+            {
+                Title = "Arşiv raporunu kaydet",
+                Filter = "PDF dosyası|*.pdf",
+                FileName = $"Arsiv Raporu {DateTime.Today:yyyy-MM-dd}.pdf"
+            };
+            if (pencere.ShowDialog(this) != DialogResult.OK) return;
+
+            try
+            {
+                ArsivRaporu.PdfKaydet(gridMedya, gorunum.RowCount, pencere.FileName);
+            }
+            catch (Exception hata) when (hata is IOException or UnauthorizedAccessException)
+            {
+                Uyar("Rapor kaydedilemedi. Aynı adlı PDF açıksa kapatıp tekrar deneyin.\n\n" + hata.Message);
+                return;
+            }
+
+            if (Onayla("Rapor kaydedildi. Şimdi açılsın mı?"))
+                Process.Start(new ProcessStartInfo(pencere.FileName) { UseShellExecute = true });
         }
 
         // ---------- Koleksiyon sekmesi ----------
@@ -353,34 +383,14 @@ namespace Arsiv.UI
 
         private async Task DogalDilleAraAsync(string cumle)
         {
-            BeklemeyiGoster(true);
-            string sonuc = string.Empty;
-            try
-            {
-                // await: yanıt beklenirken pencere donmaz
-                AramaKriteri kriter = await _yapayZeka.AramayiYorumlaAsync(cumle);
-                if (IsDisposed) return;
+            AramaKriteri? kriter = await YapayZekayaSorAsync(
+                () => _yapayZeka.AramayiYorumlaAsync(cumle), "Doğal dille arama yapılamadı.");
+            if (kriter == null) return;
 
-                FiltreKutulariniSifirla();
-                _yapayZekaKriteri = kriter;
-                MedyalariListele();
-                sonuc = "Yapay zeka: " + KriterMetni(kriter);
-            }
-            catch (YapayZekaException hata)
-            {
-                if (IsDisposed) return;
-                if (_yapayZekaKriteri != null) sonuc = "Yapay zeka: " + KriterMetni(_yapayZekaKriteri);
-                BeklemeyiGoster(false);
-                Uyar("Doğal dille arama yapılamadı.\n\n" + hata.Message);
-            }
-            finally
-            {
-                if (!IsDisposed)
-                {
-                    BeklemeyiGoster(false);
-                    lblKriter.Caption = sonuc;
-                }
-            }
+            FiltreKutulariniSifirla();
+            _yapayZekaKriteri = kriter;
+            lblKriter.Caption = "Yapay zeka: " + KriterMetni(kriter);
+            MedyalariListele();
         }
 
         private async void btnEtiketOner_ItemClick(object? sender, ItemClickEventArgs e) => await EtiketOnerAsync();
@@ -393,25 +403,68 @@ namespace Arsiv.UI
                 return;
             }
 
-            string oncekiYazi = lblKriter.Caption;
-            string? kucukKopya = null;
-            BeklemeyiGoster(true);
-            EtiketOnerisi oneri;
+            string? kucukKopya = KucukKopyaOlustur(fotograf.DosyaYolu);
+            EtiketOnerisi? oneri = await YapayZekayaSorAsync(
+                () => _yapayZeka.EtiketOnerAsync(kucukKopya ?? fotograf.DosyaYolu), "Etiket önerisi alınamadı.");
+            if (kucukKopya != null) File.Delete(kucukKopya);
+
+            if (oneri != null) OneriyiKaydet(fotograf.Id, oneri);
+        }
+
+        private async void btnBelgeOzeti_ItemClick(object? sender, ItemClickEventArgs e) => await BelgeyiOzetleAsync();
+
+        private async Task BelgeyiOzetleAsync()
+        {
+            if (_seciliMedya is not Belge belge || !BelgeOkuyucu.OkunabilirMi(belge.DosyaYolu))
+            {
+                Uyar("Önce listeden .pdf, .docx ya da .txt uzantılı bir belge seçin.");
+                return;
+            }
+
+            const int enFazla = YerelYapayZekaServisi.EnFazlaMetin;
+            string metin = string.Empty;
+            string? ozet = await YapayZekayaSorAsync(async () =>
+            {
+                // Büyük bir PDF'i okumak saniyeler sürebilir; arka planda yapılır ki pencere donmasın
+                metin = await Task.Run(() => BelgeOkuyucu.MetinOku(belge.DosyaYolu, enFazla));
+                return await _yapayZeka.OzetCikarAsync(metin);
+            }, "Özet çıkarılamadı.");
+            if (ozet == null) return;
+
+            string not = metin.Length > enFazla ? "\n\nNot: Belge uzun olduğu için yalnızca baş kısmı özetlendi." : "";
+            if (!Onayla($"{ozet}{not}\n\nBu özet belgenin açıklaması olarak kaydedilsin mi?")) return;
+
             try
             {
-                kucukKopya = KucukKopyaOlustur(fotograf.DosyaYolu);
-                oneri = await _yapayZeka.EtiketOnerAsync(kucukKopya ?? fotograf.DosyaYolu);
+                AciklamayiKaydet(belge.Id, ozet);
             }
-            catch (YapayZekaException hata)
+            catch (GecersizMedyaException hata)
             {
-                if (IsDisposed) return;
-                BeklemeyiGoster(false);
-                Uyar("Etiket önerisi alınamadı.\n\n" + hata.Message);
-                return;
+                Uyar(hata.Message);   // yanıt beklenirken belge silinmiş olabilir
+            }
+            MedyalariListele();
+        }
+
+        // Bütün yapay zeka isteklerinin ortak yolu: ilerlemeyi gösterir, hatayı mesaja çevirir.
+        // await sayesinde yanıt beklenirken pencere donmaz. Yanıt alınamazsa null döner.
+        private async Task<T?> YapayZekayaSorAsync<T>(Func<Task<T>> istek, string hataBasligi) where T : class
+        {
+            string oncekiYazi = lblKriter.Caption;
+            BeklemeyiGoster(true);
+            lblKriter.Caption = "Yapay zeka düşünüyor...";
+
+            T? yanit = null;
+            string? hataMesaji = null;
+            try
+            {
+                yanit = await istek();
+            }
+            catch (Exception hata) when (hata is YapayZekaException or GecersizMedyaException)
+            {
+                hataMesaji = hata.Message;
             }
             finally
             {
-                if (kucukKopya != null) File.Delete(kucukKopya);
                 if (!IsDisposed)
                 {
                     BeklemeyiGoster(false);
@@ -419,9 +472,17 @@ namespace Arsiv.UI
                 }
             }
 
-            if (!IsDisposed) OneriyiKaydet(fotograf.Id, oneri);
+            if (IsDisposed) return null;   // beklerken program kapatıldı
+            if (hataMesaji != null) Uyar($"{hataBasligi}\n\n{hataMesaji}");
+            return yanit;
         }
 
+        // Yanıt beklenirken durum çubuğunda ilerleme gösterir, yapay zeka düğmelerini kapatır
+        private void BeklemeyiGoster(bool bekleniyor)
+        {
+            btnDogalAra.Enabled = btnEtiketOner.Enabled = btnBelgeOzeti.Enabled = !bekleniyor;
+            ilerleme.Visibility = bekleniyor ? BarItemVisibility.Always : BarItemVisibility.Never;
+        }
         // Büyük fotoğrafı model dakikalarca inceliyor. En uzun kenarı 1024 piksel olan
         // geçici bir kopya gönderiyoruz; fotoğrafın aslına dokunulmaz.
         private static string? KucukKopyaOlustur(string yol)
@@ -449,12 +510,7 @@ namespace Arsiv.UI
                 foreach (string etiket in form.SecilenEtiketler)
                     _medyaServisi.EtiketEkle(medyaId, etiket, yapayZekaMi: true);
 
-                if (form.SecilenAciklama != null)
-                {
-                    MedyaOgesi medya = _medyaServisi.Getir(medyaId);
-                    medya.Aciklama = form.SecilenAciklama;
-                    _medyaServisi.Guncelle(medya);
-                }
+                if (form.SecilenAciklama != null) AciklamayiKaydet(medyaId, form.SecilenAciklama);
             }
             catch (GecersizMedyaException hata)
             {
@@ -464,14 +520,12 @@ namespace Arsiv.UI
             MedyalariListele();
         }
 
-        // Yanıt beklenirken durum çubuğunda ilerleme gösterir, düğmeleri kapatır
-        private void BeklemeyiGoster(bool bekleniyor)
+        private void AciklamayiKaydet(int medyaId, string aciklama)
         {
-            btnDogalAra.Enabled = btnEtiketOner.Enabled = !bekleniyor;
-            ilerleme.Visibility = bekleniyor ? BarItemVisibility.Always : BarItemVisibility.Never;
-            if (bekleniyor) lblKriter.Caption = "Yapay zeka düşünüyor...";
+            MedyaOgesi medya = _medyaServisi.Getir(medyaId);
+            medya.Aciklama = aciklama;
+            _medyaServisi.Guncelle(medya);
         }
-
         private static string KriterMetni(AramaKriteri kriter)
         {
             var parcalar = new List<string>();
